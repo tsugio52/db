@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>情報Ⅰ：リレーショナルデータベース v2（正規化＆強化SQL体験ラボ）</title>
+<title>情報Ⅰ：リレーショナルデータベース v3（正規化＆強化SQL体験ラボ）</title>
 <style>
 :root {
   --bg: #f4f6f9;
@@ -151,8 +151,8 @@ footer {
 </head>
 <body>
 <header>
-  <div class="meta">高校「情報Ⅰ」ビジュアル学習アプリ v2 ／ 完全スタンドアローン HTML</div>
-  <h1>リレーショナルデータベース：正規化とSQL体験ラボ v2</h1>
+  <div class="meta">高校「情報Ⅰ」ビジュアル学習アプリ v3 ／ 完全スタンドアローン HTML</div>
+  <h1>リレーショナルデータベース：正規化とSQL体験ラボ v3</h1>
   <p>文化祭カフェの注文データを題材に、「正規化」から「選択・射影・結合（INNER / LEFT JOIN）・計算列・集計」までを動かして理解する</p>
 </header>
 
@@ -280,8 +280,8 @@ footer {
   <!-- TAB 3: MINI SQL PLAYGROUND -->
   <section id="t3" class="panel">
     <div class="card">
-      <h2>ミニSQL実行ラボ v2（選択・射影・結合・LEFT JOIN・計算列・集計）</h2>
-      <p class="small">下のプリセットボタンを押すと<strong>SQLが入力欄に入り、自動で実行されます</strong>。自由にSQLを書き換えたあと<strong>「▶ SQLを実行」</strong>（または <kbd>Ctrl</kbd>+<kbd>Enter</kbd>）を押して結果の変化を確認してください。</p>
+      <h2>ミニSQL実行ラボ v3（選択・射影・結合・LEFT JOIN・計算列・集計）</h2>
+      <p class="small">下のプリセットボタンを押すと<strong>SQLが入力欄にセットされます</strong>（自動実行はしません）。中身を確認・編集してから<strong>「▶ SQLを実行」</strong>（または <kbd>Ctrl</kbd>+<kbd>Enter</kbd>）を押して結果を確認してください。</p>
 
       <div class="btn-row" id="sql-presets"></div>
 
@@ -317,7 +317,7 @@ footer {
   </section>
 </main>
 
-<footer>高校「情報Ⅰ」リレーショナルデータベース学習アプリ v2 ／ 完全スタンドアローン HTML</footer>
+<footer>高校「情報Ⅰ」リレーショナルデータベース学習アプリ v3 ／ 完全スタンドアローン HTML</footer>
 
 <script>
 const DB = {
@@ -501,12 +501,23 @@ function initSQLPresets() {
     <div class="mini-table-card"><h4>order_details</h4>${mkTbl(['order_id','product_id','qty'], DB.order_details.map(r=>[r.order_id,r.product_id,r.qty]))}</div>
   `;
 
-  document.getElementById('sql-input').addEventListener('keydown', e => {
+  const sqlEl = document.getElementById('sql-input');
+  sqlEl.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
       runSQL();
     }
   });
+  sqlEl.addEventListener('input', () => {
+    document.getElementById('sql-exec-meta').innerHTML = '<span class="badge accent">未実行の変更あり</span>';
+  });
+}
+
+function showPendingSQL(msg) {
+  document.getElementById('sql-exec-meta').innerHTML = '<span class="badge accent">未実行</span>';
+  document.getElementById('sql-ops-badges').innerHTML = '';
+  document.getElementById('sql-result-box').innerHTML =
+    `<div class="callout accent" style="margin:0;">${msg}</div>`;
 }
 
 function loadPreset(i) {
@@ -515,7 +526,7 @@ function loadPreset(i) {
     if (b) b.className = k === i ? 'btn active-mode' : 'btn secondary';
   });
   document.getElementById('sql-input').value = SQL_PRESETS[i].sql;
-  runSQL();
+  showPendingSQL(`プリセット「${SQL_PRESETS[i].label}」のSQLを入力欄にセットしました。内容を確認してから<strong>「▶ SQLを実行」</strong>を押してください。`);
 }
 function toggleSchemaRef() {
   const el = document.getElementById('schema-ref-card');
@@ -868,7 +879,7 @@ function ansQuiz(i, j) {
 resetAnomalyTable();
 setNF(0);
 initSQLPresets();
-runSQL();
+showPendingSQL('SQLを確認・編集して<strong>「▶ SQLを実行」</strong>ボタンを押すと、ここに結果が表示されます。');
 renderQuiz();
 </script>
 </body>
