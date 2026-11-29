@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>情報Ⅰ：リレーショナルデータベース（正規化＆ミニSQL体験ラボ）</title>
+<style>
+:root {
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-alt: #eef2f7;
+  --navy: #1b365d;
+  --navy-light: #2b4c7e;
+  --accent: #d96b27;
+  --accent-soft: #fff3eb;
+  --teal: #1d7a74;
+  --teal-soft: #e6f4f3;
+  --danger: #c0392b;
+  --danger-soft: #fdecea;
+  --text: #1e293b;
+  --muted: #5a6a82;
+  --border: #d5dde8;
+  --radius: 10px;
+  --shadow: 0 2px 8px rgba(27, 54, 93, 0.08);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+}
+header {
+  background: var(--navy);
+  color: #fff;
+  padding: 20px 24px 16px;
+  border-bottom: 4px solid var(--accent);
+}
+header .meta { font-size: 0.85rem; opacity: 0.85; letter-spacing: 0.04em; }
+header h1 { margin: 4px 0 4px; font-size: 1.48rem; font-weight: 700; }
+header p { margin: 0; font-size: 0.92rem; opacity: 0.9; }
+.tabs {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  background: var(--surface); padding: 10px 20px;
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 20;
+}
+.tab-btn {
+  border: 1px solid var(--border); background: var(--surface-alt); color: var(--navy);
+  padding: 9px 15px; border-radius: 8px; cursor: pointer;
+  font-size: 0.9rem; font-weight: 600; transition: all 0.15s ease;
+}
+.tab-btn:hover { background: #e1e8f2; }
+.tab-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+main { max-width: 1120px; margin: 20px auto 48px; padding: 0 18px; }
+.panel { display: none; }
+.panel.active { display: block; }
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px 22px; margin-bottom: 18px;
+  box-shadow: var(--shadow);
+}
+.card h2 {
+  margin: 0 0 10px; font-size: 1.18rem; color: var(--navy);
+  border-left: 4px solid var(--accent); padding-left: 10px;
+}
+.card h3 { margin: 14px 0 8px; font-size: 1.02rem; color: var(--navy-light); }
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }
+.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--navy); background: var(--navy); color: #fff;
+  padding: 7px 13px; border-radius: 7px; cursor: pointer;
+  font-size: 0.86rem; font-weight: 600; transition: all 0.15s;
+}
+.btn:hover { background: var(--navy-light); }
+.btn.secondary { background: var(--surface); color: var(--navy); }
+.btn.secondary:hover { background: var(--surface-alt); }
+.btn.accent { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.teal { background: var(--teal); border-color: var(--teal); color: #fff; }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn.active-mode { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0; }
+.callout {
+  background: var(--surface-alt); border-left: 4px solid var(--navy);
+  padding: 12px 15px; border-radius: 0 8px 8px 0; margin: 10px 0; font-size: 0.92rem;
+}
+.callout.accent { background: var(--accent-soft); border-left-color: var(--accent); }
+.callout.teal { background: var(--teal-soft); border-left-color: var(--teal); }
+.callout.danger { background: var(--danger-soft); border-left-color: var(--danger); }
+.badge {
+  display: inline-block; padding: 2px 9px; border-radius: 999px;
+  font-size: 0.78rem; font-weight: 700; background: var(--surface-alt);
+  color: var(--navy); border: 1px solid var(--border);
+}
+.badge.accent { background: var(--accent-soft); color: var(--accent); border-color: #f3c6a7; }
+.badge.teal { background: var(--teal-soft); color: var(--teal); border-color: #a9dad6; }
+.badge.danger { background: var(--danger-soft); color: var(--danger); border-color: #f2b8b5; }
+.badge.pk { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+.badge.fk { background: #dbeafe; color: #1e40af; border-color: #93c5fd; }
+
+table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 0.86rem; background: #fff; }
+th, td { border: 1px solid var(--border); padding: 7px 9px; text-align: left; }
+th { background: var(--surface-alt); color: var(--navy); font-weight: 700; white-space: nowrap; }
+tr.hl-danger td { background: var(--danger-soft) !important; color: var(--danger); font-weight: 700; }
+tr.hl-teal td { background: var(--teal-soft) !important; }
+tr.hl-accent td { background: var(--accent-soft) !important; }
+td.cell-err { background: #fecaca !important; color: #991b1b; font-weight: 800; }
+td.cell-null { background: #f1f5f9; color: #94a3b8; font-style: italic; }
+
+.code-box {
+  background: #0f172a; color: #e2e8f0;
+  font-family: "Consolas", "Monaco", "Courier New", monospace;
+  font-size: 0.92rem; padding: 14px 16px; border-radius: 8px;
+  overflow-x: auto; line-height: 1.6;
+}
+.kw { color: #38bdf8; font-weight: 700; }
+.tb { color: #fbbf24; font-weight: 700; }
+.st { color: #86efac; }
+
+textarea.sql-editor {
+  width: 100%; min-height: 82px; padding: 12px 14px;
+  font-family: "Consolas", "Monaco", "Courier New", monospace;
+  font-size: 0.95rem; border: 2px solid var(--navy); border-radius: 8px;
+  background: #0f172a; color: #f8fafc; resize: vertical;
+}
+select, input[type="text"], input[type="number"] {
+  padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px;
+  font-family: inherit; font-size: 0.88rem; background: #fff;
+}
+.mini-table-card {
+  border: 1.5px solid var(--border); border-radius: 9px; padding: 12px 14px; background: #fff;
+}
+.mini-table-card h4 {
+  margin: 0 0 6px; font-size: 0.95rem; color: var(--navy);
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px;
+}
+.quiz-box {
+  border: 1px solid var(--border); border-radius: 8px; padding: 13px 15px;
+  margin-bottom: 10px; background: #fff;
+}
+.small { font-size: 0.84rem; color: var(--muted); }
+footer {
+  text-align: center; padding: 16px; color: var(--muted);
+  font-size: 0.82rem; border-top: 1px solid var(--border); background: var(--surface);
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="meta">高校「情報Ⅰ」ビジュアル学習アプリ ／ 完全スタンドアローン HTML</div>
+  <h1>リレーショナルデータベース：正規化とSQL体験ラボ</h1>
+  <p>文化祭カフェの注文データを題材に、「なぜ表を分けるのか（正規化）」から「選択・射影・結合（SQL実行）」までを動かして理解する</p>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab-btn active" onclick="openTab('t1', this)">1. 更新異常を体験（なぜ表を分ける？）</button>
+  <button class="tab-btn" onclick="openTab('t2', this)">2. 正規化ステップ＆ER図（1NF→3NF）</button>
+  <button class="tab-btn" onclick="openTab('t3', this)">3. ミニSQL実行ラボ（選択・射影・結合）</button>
+  <button class="tab-btn" onclick="openTab('t4', this)">4. 情報Ⅰ 確認クイズ（6問）</button>
+</nav>
+
+<main>
+  <!-- TAB 1: ANOMALY LAB -->
+  <section id="t1" class="panel active">
+    <div class="card">
+      <h2>1枚の大きな表で起きる「3つの異常」を体験しよう</h2>
+      <p>下は、文化祭カフェの注文を<strong>1枚の表（非正規化）</strong>にすべて詰め込んだ例です。3つのボタンを押して、実務で何が困るのかを体験してください。</p>
+
+      <div class="btn-row">
+        <button class="btn danger" onclick="demoUpdateAnomaly()">① 更新異常：抹茶ラテを1行だけ350円に値上げ</button>
+        <button class="btn accent" onclick="demoInsertAnomaly()">② 挿入異常：新商品「プリン(250円)」を登録したい</button>
+        <button class="btn secondary" onclick="demoDeleteAnomaly()">③ 削除異常：注文104（メロンパン）をキャンセル</button>
+        <button class="btn teal" onclick="resetAnomalyTable()">↺ 表を元に戻す</button>
+      </div>
+
+      <div id="anom-msg" class="callout">
+        上のボタンを押して、1枚の表でデータを管理するときの弱点を確かめてみましょう。
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table id="anom-table"></table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>まとめ：なぜリレーショナルデータベースは表を分割するのか？</h3>
+      <div class="grid-3">
+        <div class="callout danger" style="margin:0;"><strong>① 更新異常（矛盾）</strong><br>同じ商品名や価格が何行にも重複しているため、1か所直し忘れると「同じ商品なのに価格が違う」矛盾が起きる。</div>
+        <div class="callout accent" style="margin:0;"><strong>② 挿入異常（登録できない）</strong><br>注文表と商品表が一緒だと、「まだ誰も買っていない新商品」を登録しようとしても注文番号が空（NULL）になり困る。</div>
+        <div class="callout" style="margin:0;"><strong>③ 削除異常（道連れ消滅）</strong><br>唯一の注文をキャンセルして行を削除すると、その商品の価格や名前という大事なマスター情報まで一緒に消えてしまう。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: NORMALIZATION & ER DIAGRAM -->
+  <section id="t2" class="panel">
+    <div class="card">
+      <h2>正規化のステップを体験（非正規形 → 第1 → 第2 → 第3正規形）</h2>
+      <p>ボタンを押して、1枚の表がルールに沿って<strong>「重複も矛盾もない4つの表」</strong>へ整理されていく過程を見てみましょう。</p>
+
+      <div class="btn-row">
+        <button class="btn active-mode" id="nf-0" onclick="setNF(0)">0. 非正規形（1セルに複数値）</button>
+        <button class="btn secondary" id="nf-1" onclick="setNF(1)">1. 第1正規形（1セル1値）</button>
+        <button class="btn secondary" id="nf-2" onclick="setNF(2)">2. 第2正規形（商品表を分離）</button>
+        <button class="btn secondary" id="nf-3" onclick="setNF(3)">3. 第3正規形（生徒表も分離・完成）</button>
+      </div>
+
+      <div id="nf-desc" class="callout teal"></div>
+      <div id="nf-tables"></div>
+    </div>
+
+    <div class="card">
+      <h2>第3正規形のER図（主キー <span class="badge pk">PK</span> と外部キー <span class="badge fk">FK</span> のつながり）</h2>
+      <p class="small">分割した表どうしは、<strong>主キー（PK：行を一意に決めるID）</strong>と<strong>外部キー（FK：別の表のPKを参照する列）</strong>で結びつけます。</p>
+      <div style="overflow-x:auto;background:#fbfcfe;border:1px solid var(--border);border-radius:8px;padding:12px;">
+        <svg viewBox="0 0 860 260" width="100%" style="min-width:640px;display:block;">
+          <defs>
+            <marker id="fk-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+            </marker>
+          </defs>
+          <!-- Table 1: students -->
+          <g transform="translate(15, 25)">
+            <rect width="175" height="120" rx="8" fill="#fff" stroke="#1b365d" stroke-width="2"/>
+            <rect width="175" height="30" rx="6" fill="#1b365d"/>
+            <text x="12" y="20" fill="#fff" font-size="12.5" font-weight="700">students（生徒表）</text>
+            <text x="12" y="54" fill="#92400e" font-size="11.5" font-weight="700">🔑 PK: student_id</text>
+            <text x="12" y="78" fill="#1e293b" font-size="11.5">name（氏名）</text>
+            <text x="12" y="102" fill="#1e293b" font-size="11.5">class_name（クラス）</text>
+          </g>
+          <!-- Table 2: orders -->
+          <g transform="translate(240, 25)">
+            <rect width="180" height="120" rx="8" fill="#fff" stroke="#1b365d" stroke-width="2"/>
+            <rect width="180" height="30" rx="6" fill="#1b365d"/>
+            <text x="12" y="20" fill="#fff" font-size="12.5" font-weight="700">orders（注文表）</text>
+            <text x="12" y="54" fill="#92400e" font-size="11.5" font-weight="700">🔑 PK: order_id</text>
+            <text x="12" y="78" fill="#1e40af" font-size="11.5" font-weight="700">🔗 FK: student_id</text>
+            <text x="12" y="102" fill="#1e293b" font-size="11.5">order_date（日付）</text>
+          </g>
+          <!-- Table 3: order_details -->
+          <g transform="translate(470, 25)">
+            <rect width="185" height="120" rx="8" fill="#fff" stroke="#d96b27" stroke-width="2"/>
+            <rect width="185" height="30" rx="6" fill="#d96b27"/>
+            <text x="12" y="20" fill="#fff" font-size="12.5" font-weight="700">order_details（明細）</text>
+            <text x="12" y="54" fill="#1e40af" font-size="11.5" font-weight="700">🔑🔗 PK/FK: order_id</text>
+            <text x="12" y="78" fill="#1e40af" font-size="11.5" font-weight="700">🔑🔗 PK/FK: product_id</text>
+            <text x="12" y="102" fill="#1e293b" font-size="11.5">qty（数量）</text>
+          </g>
+          <!-- Table 4: products -->
+          <g transform="translate(700, 25)">
+            <rect width="145" height="120" rx="8" fill="#fff" stroke="#1d7a74" stroke-width="2"/>
+            <rect width="145" height="30" rx="6" fill="#1d7a74"/>
+            <text x="10" y="20" fill="#fff" font-size="12.5" font-weight="700">products（商品）</text>
+            <text x="10" y="54" fill="#92400e" font-size="11.5" font-weight="700">🔑 PK: product_id</text>
+            <text x="10" y="78" fill="#1e293b" font-size="11.5">name（商品名）</text>
+            <text x="10" y="102" fill="#1e293b" font-size="11.5">price（単価）</text>
+          </g>
+
+          <!-- Relation Arrows -->
+          <!-- orders.student_id -> students.student_id -->
+          <path d="M 240,100 L 215,100 L 215,75 L 194,75" fill="none" stroke="#2563eb" stroke-width="2.2" marker-end="url(#fk-arr)"/>
+          <text x="195" y="65" font-size="10.5" fill="#1e40af" font-weight="700">1</text>
+          <text x="225" y="95" font-size="10.5" fill="#1e40af" font-weight="700">多</text>
+
+          <!-- order_details.order_id -> orders.order_id -->
+          <path d="M 470,75 L 424,75" fill="none" stroke="#2563eb" stroke-width="2.2" marker-end="url(#fk-arr)"/>
+          <text x="428" y="68" font-size="10.5" fill="#1e40af" font-weight="700">1</text>
+          <text x="454" y="68" font-size="10.5" fill="#1e40af" font-weight="700">多</text>
+
+          <!-- order_details.product_id -> products.product_id -->
+          <path d="M 655,100 L 678,100 L 678,75 L 696,75" fill="none" stroke="#2563eb" stroke-width="2.2" marker-end="url(#fk-arr)"/>
+          <text x="658" y="94" font-size="10.5" fill="#1e40af" font-weight="700">多</text>
+          <text x="686" y="68" font-size="10.5" fill="#1e40af" font-weight="700">1</text>
+
+          <!-- Bottom Legend -->
+          <rect x="15" y="172" width="830" height="72" rx="8" fill="#eef2f7" stroke="#d5dde8"/>
+          <text x="28" y="196" fill="#1b365d" font-size="12" font-weight="700">💡 なぜ4表に分けると強いのか？</text>
+          <text x="28" y="216" fill="#1e293b" font-size="11.2">• 「抹茶ラテ」の値上げは products 表の1行を書き換えるだけで全注文に自動反映（更新異常ゼロ）。</text>
+          <text x="28" y="234" fill="#1e293b" font-size="11.2">• まだ売れていない新商品も products 表へ自由に登録でき、注文を削除しても商品情報は消えない。</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: MINI SQL PLAYGROUND -->
+  <section id="t3" class="panel">
+    <div class="card">
+      <h2>ミニSQL実行ラボ（選択・射影・結合・集計をブラウザで実体験）</h2>
+      <p class="small">下のプリセットボタンを選ぶか、SQLを自分で書き換えて<strong>「▶ SQLを実行」</strong>を押してみてください。</p>
+
+      <div class="btn-row" id="sql-presets"></div>
+
+      <textarea id="sql-input" class="sql-editor" spellcheck="false">SELECT * FROM products;</textarea>
+      <div class="btn-row">
+        <button class="btn accent" onclick="runSQL()">▶ SQLを実行</button>
+        <button class="btn secondary" onclick="toggleSchemaRef()">📋 元の4テーブルを表示／隠す</button>
+      </div>
+
+      <div id="sql-ops-badges" style="margin:6px 0;"></div>
+      <div id="sql-result-box"></div>
+    </div>
+
+    <div class="card" id="schema-ref-card">
+      <h3>データベースに格納されている元の4テーブル（第3正規形）</h3>
+      <div class="grid-2" id="raw-4-tables"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: QUIZ -->
+  <section id="t4" class="panel">
+    <div class="card">
+      <h2>高校「情報Ⅰ」確認クイズ（全6問）</h2>
+      <p class="small">共通テスト「情報Ⅰ」でも頻出の正規化・主キー／外部キー・関係代数（選択・射影・結合）をチェックしましょう。</p>
+      <div id="quiz-area"></div>
+    </div>
+  </section>
+</main>
+
+<footer>高校「情報Ⅰ」リレーショナルデータベース学習アプリ ／ 完全スタンドアローン HTML</footer>
+
+<script>
+// === DATASET (Normalized 4 tables) ===
+const DB = {
+  students: [
+    { student_id: 'S01', name: '佐藤 陽菜', class_name: '2年A組' },
+    { student_id: 'S02', name: '鈴木 蓮',   class_name: '2年B組' },
+    { student_id: 'S03', name: '高橋 芽衣', class_name: '2年A組' },
+    { student_id: 'S04', name: '田中 湊',   class_name: '2年C組' }
+  ],
+  products: [
+    { product_id: 'P01', name: '抹茶ラテ',   category: 'ドリンク', price: 300 },
+    { product_id: 'P02', name: 'ホットコーヒー', category: 'ドリンク', price: 250 },
+    { product_id: 'P03', name: 'メロンパン', category: 'フード',   price: 200 },
+    { product_id: 'P04', name: 'チーズケーキ', category: 'フード', price: 350 },
+    { product_id: 'P05', name: 'ほうじ茶プリン', category: 'フード', price: 280 }
+  ],
+  orders: [
+    { order_id: 101, student_id: 'S01', order_date: '11/02' },
+    { order_id: 102, student_id: 'S02', order_date: '11/02' },
+    { order_id: 103, student_id: 'S01', order_date: '11/03' },
+    { order_id: 104, student_id: 'S03', order_date: '11/03' }
+  ],
+  order_details: [
+    { order_id: 101, product_id: 'P01', qty: 1 },
+    { order_id: 101, product_id: 'P04', qty: 1 },
+    { order_id: 102, product_id: 'P01', qty: 2 },
+    { order_id: 103, product_id: 'P02', qty: 1 },
+    { order_id: 104, product_id: 'P03', qty: 2 }
+  ]
+};
+
+function openTab(id, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+
+// =====================================
+// TAB 1: ANOMALY LAB
+// =====================================
+const BASE_FLAT = [
+  { order_id: 101, date: '11/02', s_id: 'S01', s_name: '佐藤 陽菜', cls: '2年A組', p_id: 'P01', p_name: '抹茶ラテ', price: 300, qty: 1 },
+  { order_id: 101, date: '11/02', s_id: 'S01', s_name: '佐藤 陽菜', cls: '2年A組', p_id: 'P04', p_name: 'チーズケーキ', price: 350, qty: 1 },
+  { order_id: 102, date: '11/02', s_id: 'S02', s_name: '鈴木 蓮',   cls: '2年B組', p_id: 'P01', p_name: '抹茶ラテ', price: 300, qty: 2 },
+  { order_id: 103, date: '11/03', s_id: 'S01', s_name: '佐藤 陽菜', cls: '2年A組', p_id: 'P02', p_name: 'ホットコーヒー', price: 250, qty: 1 },
+  { order_id: 104, date: '11/03', s_id: 'S03', s_name: '高橋 芽衣', cls: '2年A組', p_id: 'P03', p_name: 'メロンパン', price: 200, qty: 2 }
+];
+let flatRows = [];
+let anomHighlight = null;
+
+function resetAnomalyTable() {
+  flatRows = BASE_FLAT.map(r => ({ ...r }));
+  anomHighlight = null;
+  document.getElementById('anom-msg').className = 'callout';
+  document.getElementById('anom-msg').innerHTML = '初期状態の「1枚の注文表」です。上の3つのボタンで異常を体験してみましょう。';
+  renderAnomTable();
+}
+
+function demoUpdateAnomaly() {
+  flatRows = BASE_FLAT.map(r => ({ ...r }));
+  flatRows[0].price = 350; // Only row 0 updated! Row 2 stays 300
+  anomHighlight = 'update';
+  document.getElementById('anom-msg').className = 'callout danger';
+  document.getElementById('anom-msg').innerHTML =
+    '<strong>⚠️ 更新異常が発生！</strong> 1行目の「抹茶ラテ」を350円に変えましたが、3行目の「抹茶ラテ」が300円のまま残りました。<strong>同じ商品P01に2つの異なる価格が並存する矛盾</strong>が起きています。';
+  renderAnomTable();
+}
+
+function demoInsertAnomaly() {
+  flatRows = BASE_FLAT.map(r => ({ ...r }));
+  flatRows.push({ order_id: 'NULL', date: 'NULL', s_id: 'NULL', s_name: 'NULL', cls: 'NULL', p_id: 'P05', p_name: 'ほうじ茶プリン', price: 280, qty: 'NULL' });
+  anomHighlight = 'insert';
+  document.getElementById('anom-msg').className = 'callout accent';
+  document.getElementById('anom-msg').innerHTML =
+    '<strong>⚠️ 挿入異常が発生！</strong> 新商品「ほうじ茶プリン(280円)」を登録したいのに、まだ誰も注文していないため、主キーであるべき<strong>注文IDや生徒情報が空（NULL）</strong>になってしまいます。';
+  renderAnomTable();
+}
+
+function demoDeleteAnomaly() {
+  flatRows = BASE_FLAT.filter(r => r.order_id !== 104).map(r => ({ ...r }));
+  anomHighlight = 'delete';
+  document.getElementById('anom-msg').className = 'callout danger';
+  document.getElementById('anom-msg').innerHTML =
+    '<strong>⚠️ 削除異常が発生！</strong> 注文104をキャンセルして行を削除した結果、<strong>「P03 メロンパン（200円）」という商品情報そのものがデータベースから完全に消滅</strong>してしまいました！';
+  renderAnomTable();
+}
+
+function renderAnomTable() {
+  let html = '<tr><th>注文ID</th><th>日付</th><th>生徒ID</th><th>生徒名</th><th>クラス</th><th>商品ID</th><th>商品名</th><th>単価</th><th>数量</th></tr>';
+  flatRows.forEach((r, idx) => {
+    let cls = '';
+    if (anomHighlight === 'insert' && r.order_id === 'NULL') cls = 'hl-accent';
+    html += `<tr class="${cls}">
+      <td class="${r.order_id==='NULL'?'cell-null':''}">${r.order_id}</td>
+      <td class="${r.date==='NULL'?'cell-null':''}">${r.date}</td>
+      <td class="${r.s_id==='NULL'?'cell-null':''}">${r.s_id}</td>
+      <td class="${r.s_name==='NULL'?'cell-null':''}">${r.s_name}</td>
+      <td class="${r.cls==='NULL'?'cell-null':''}">${r.cls}</td>
+      <td>${r.p_id}</td>
+      <td>${r.p_name}</td>
+      <td class="${(anomHighlight==='update' && r.p_id==='P01')?'cell-err':''}">${r.price}円</td>
+      <td class="${r.qty==='NULL'?'cell-null':''}">${r.qty}</td>
+    </tr>`;
+  });
+  document.getElementById('anom-table').innerHTML = html;
+}
+
+// =====================================
+// TAB 2: NORMALIZATION STEPPER
+// =====================================
+function mkTbl(headers, rows) {
+  let h = '<table><tr>' + headers.map(x => `<th>${x}</th>`).join('') + '</tr>';
+  rows.forEach(r => { h += '<tr>' + r.map(c => `<td>${c}</td>`).join('') + '</tr>'; });
+  return h + '</table>';
+}
+
+function setNF(step) {
+  [0,1,2,3].forEach(i => document.getElementById('nf-' + i).className = i === step ? 'btn active-mode' : 'btn secondary');
+  const desc = document.getElementById('nf-desc');
+  const area = document.getElementById('nf-tables');
+
+  if (step === 0) {
+    desc.innerHTML = '<strong>0. 非正規形：</strong>注文101のように、1つのセルの中に「抹茶ラテ、チーズケーキ」と<strong>複数の値が詰め込まれている（繰り返し項目）</strong>状態。このままでは集計も検索もできません。';
+    area.innerHTML = `<div class="mini-table-card"><h4>注文メモ（非正規形）<span class="badge danger">検索・集計不可</span></h4>` +
+      mkTbl(['注文ID','日付','生徒','商品と数量（繰り返し）'], [
+        ['101','11/02','S01 佐藤 陽菜 (2年A組)','P01 抹茶ラテ(300円)×1<br>P04 チーズケーキ(350円)×1'],
+        ['102','11/02','S02 鈴木 蓮 (2年B組)','P01 抹茶ラテ(300円)×2'],
+        ['103','11/03','S01 佐藤 陽菜 (2年A組)','P02 ホットコーヒー(250円)×1'],
+        ['104','11/03','S03 高橋 芽衣 (2年A組)','P03 メロンパン(200円)×2']
+      ]) + '</div>';
+  } else if (step === 1) {
+    desc.innerHTML = '<strong>1. 第1正規形（1NF）：</strong>繰り返し項目をほどいて<strong>「1つのセルに1つの値」</strong>にしました。主キーは（注文ID＋商品ID）の複合キーですが、商品名や生徒名が重複しており、更新異常が残ります。';
+    area.innerHTML = `<div class="mini-table-card"><h4>注文表（第1正規形）<span class="badge accent">重複・更新異常あり</span></h4>` +
+      mkTbl(['🔑注文ID','🔑商品ID','日付','生徒ID','生徒名','クラス','商品名','単価','数量'],
+        BASE_FLAT.map(r => [r.order_id, r.p_id, r.date, r.s_id, r.s_name, r.cls, r.p_name, r.price, r.qty])
+      ) + '</div>';
+  } else if (step === 2) {
+    desc.innerHTML = '<strong>2. 第2正規形（2NF）：</strong>複合主キー（注文ID＋商品ID）の<strong>一部だけに決まる列（部分関数従属）</strong>を別表へ分離します。「商品ID」だけで決まる商品名・単価を<strong>商品表</strong>へ、「注文ID」だけで決まる日付・生徒情報を<strong>注文表</strong>へ分けました。';
+    area.innerHTML = `<div class="grid-3">
+      <div class="mini-table-card"><h4>注文明細表 <span class="badge pk">PK: 注文ID+商品ID</span></h4>` +
+        mkTbl(['🔑🔗注文ID','🔑🔗商品ID','数量'], DB.order_details.map(r => [r.order_id, r.product_id, r.qty])) + `</div>
+      <div class="mini-table-card"><h4>商品表（分離！）<span class="badge pk">PK: 商品ID</span></h4>` +
+        mkTbl(['🔑商品ID','商品名','単価'], DB.products.map(r => [r.product_id, r.name, r.price])) + `</div>
+      <div class="mini-table-card"><h4>注文表（まだ生徒名が重複）<span class="badge accent">推移従属あり</span></h4>` +
+        mkTbl(['🔑注文ID','日付','生徒ID','生徒名','クラス'], [
+          [101,'11/02','S01','佐藤 陽菜','2年A組'],
+          [102,'11/02','S02','鈴木 蓮','2年B組'],
+          [103,'11/03','S01','佐藤 陽菜','2年A組'],
+          [104,'11/03','S03','高橋 芽衣','2年A組']
+        ]) + `</div>
+    </div>`;
+  } else {
+    desc.innerHTML = '<strong>3. 第3正規形（3NF・完成！）：</strong>注文表の中で「注文ID → 生徒ID → 生徒名・クラス」と<strong>主キー以外の列を経由して決まる関係（推移的関数従属）</strong>を解消し、<strong>生徒表</strong>を独立させました。これで3つの異常がすべて消えます！';
+    area.innerHTML = `<div class="grid-2">
+      <div class="mini-table-card"><h4>students（生徒表）<span class="badge pk">PK: student_id</span></h4>` +
+        mkTbl(['🔑student_id','name','class_name'], DB.students.map(r => [r.student_id, r.name, r.class_name])) + `</div>
+      <div class="mini-table-card"><h4>orders（注文表）<span class="badge pk">PK: order_id</span></h4>` +
+        mkTbl(['🔑order_id','🔗student_id','order_date'], DB.orders.map(r => [r.order_id, r.student_id, r.order_date])) + `</div>
+      <div class="mini-table-card"><h4>order_details（注文明細表）<span class="badge fk">複合PK</span></h4>` +
+        mkTbl(['🔑🔗order_id','🔑🔗product_id','qty'], DB.order_details.map(r => [r.order_id, r.product_id, r.qty])) + `</div>
+      <div class="mini-table-card"><h4>products（商品表）<span class="badge pk">PK: product_id</span></h4>` +
+        mkTbl(['🔑product_id','name','category','price'], DB.products.map(r => [r.product_id, r.name, r.category, r.price])) + `</div>
+    </div>`;
+  }
+}
+
+// =====================================
+// TAB 3: MINI SQL ENGINE & PLAYGROUND
+// =====================================
+const SQL_PRESETS = [
+  { label: '① 全商品を表示', sql: 'SELECT * FROM products;' },
+  { label: '② 選択(WHERE)：300円以上', sql: 'SELECT * FROM products WHERE price >= 300;' },
+  { label: '③ 射影(列の抽出)：名前と単価', sql: 'SELECT name, price FROM products ORDER BY price DESC;' },
+  { label: '④ 選択＋射影：フードのみ', sql: "SELECT name, price FROM products WHERE category = 'フード';" },
+  { label: '⑤ 結合(JOIN)：明細＋商品名', sql: 'SELECT order_details.order_id, products.name, products.price, order_details.qty\nFROM order_details\nJOIN products ON order_details.product_id = products.product_id;' },
+  { label: '⑥ 3表結合：誰が何を買った？', sql: 'SELECT orders.order_id, students.name, students.class_name, products.name, order_details.qty\nFROM orders\nJOIN students ON orders.student_id = students.student_id\nJOIN order_details ON orders.order_id = order_details.order_id\nJOIN products ON order_details.product_id = products.product_id;' },
+  { label: '⑦ 集計(GROUP BY)：商品別売上数', sql: 'SELECT products.name, SUM(order_details.qty) AS total_qty\nFROM order_details\nJOIN products ON order_details.product_id = products.product_id\nGROUP BY products.name\nORDER BY total_qty DESC;' },
+  { label: '⑧ 集計：カテゴリ別の商品数・平均単価', sql: 'SELECT category, COUNT(*) AS item_count, AVG(price) AS avg_price\nFROM products\nGROUP BY category;' }
+];
+
+function initSQLPresets() {
+  document.getElementById('sql-presets').innerHTML = SQL_PRESETS.map((p, i) =>
+    `<button class="btn secondary" style="padding:5px 10px;font-size:0.81rem;" onclick="loadPreset(${i})">${p.label}</button>`
+  ).join('');
+
+  document.getElementById('raw-4-tables').innerHTML = `
+    <div class="mini-table-card"><h4>products</h4>${mkTbl(['product_id','name','category','price'], DB.products.map(r=>[r.product_id,r.name,r.category,r.price]))}</div>
+    <div class="mini-table-card"><h4>students</h4>${mkTbl(['student_id','name','class_name'], DB.students.map(r=>[r.student_id,r.name,r.class_name]))}</div>
+    <div class="mini-table-card"><h4>orders</h4>${mkTbl(['order_id','student_id','order_date'], DB.orders.map(r=>[r.order_id,r.student_id,r.order_date]))}</div>
+    <div class="mini-table-card"><h4>order_details</h4>${mkTbl(['order_id','product_id','qty'], DB.order_details.map(r=>[r.order_id,r.product_id,r.qty]))}</div>
+  `;
+}
+
+function loadPreset(i) {
+  document.getElementById('sql-input').value = SQL_PRESETS[i].sql;
+  runSQL();
+}
+function toggleSchemaRef() {
+  const el = document.getElementById('schema-ref-card');
+  el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+// Lightweight educational SQL interpreter supporting SELECT, FROM, multiple JOINs, WHERE, GROUP BY, SUM/COUNT/AVG/MAX/MIN, ORDER BY
+function evalCol(row, expr) {
+  const e = expr.trim();
+  if (e in row) return row[e];
+  const short = e.includes('.') ? e.split('.')[1] : e;
+  for (const k of Object.keys(row)) {
+    if (k === e || k.endsWith('.' + short)) return row[k];
+  }
+  return undefined;
+}
+
+function parseVal(raw) {
+  const s = raw.trim();
+  if ((s.startsWith("'") && s.endsWith("'")) || (s.startsWith('"') && s.endsWith('"'))) {
+    return s.slice(1, -1);
+  }
+  const n = Number(s);
+  return isNaN(n) ? s : n;
+}
+
+function checkWhere(row, whereStr) {
+  if (!whereStr) return true;
+  // Support AND / OR splitting
+  const orParts = whereStr.split(/\s+OR\s+/i);
+  return orParts.some(orChunk => {
+    const andParts = orChunk.split(/\s+AND\s+/i);
+    return andParts.every(cond => {
+      const m = cond.trim().match(/^([a-zA-Z0-9_.]+)\s*(=|!=|<>|>=|<=|>|<)\s*(.+)$/);
+      if (!m) throw new Error('WHERE句の構文を解釈できません: ' + cond);
+      const lv = evalCol(row, m[1]);
+      const op = m[2];
+      const rv = parseVal(m[3]);
+      if (op === '=') return lv == rv;
+      if (op === '!=' || op === '<>') return lv != rv;
+      if (op === '>=') return Number(lv) >= Number(rv);
+      if (op === '<=') return Number(lv) <= Number(rv);
+      if (op === '>') return Number(lv) > Number(rv);
+      if (op === '<') return Number(lv) < Number(rv);
+      return false;
+    });
+  });
+}
+
+function runSQL() {
+  const raw = document.getElementById('sql-input').value.trim().replace(/;+\s*$/, '').replace(/\s+/g, ' ');
+  const opsBadges = document.getElementById('sql-ops-badges');
+  const resBox = document.getElementById('sql-result-box');
+
+  try {
+    const mSel = raw.match(/^SELECT\s+(.*?)\s+FROM\s+([a-zA-Z0-9_]+)(.*)$/i);
+    if (!mSel) throw new Error('SELECT ... FROM テーブル名 の形式で入力してください。');
+
+    const selectPart = mSel[1].trim();
+    const baseTable = mSel[2].trim().toLowerCase();
+    let rest = mSel[3].trim();
+
+    if (!DB[baseTable]) throw new Error(`テーブル「${baseTable}」が見つかりません（利用可能: products, students, orders, order_details）。`);
+
+    // Prefix keys with table name so joins never collide
+    let rows = DB[baseTable].map(r => {
+      const obj = {};
+      for (const [k, v] of Object.entries(r)) obj[`${baseTable}.${k}`] = v;
+      return obj;
+    });
+
+    const opsUsed = [];
+
+    // Parse JOIN clauses
+    const joinRe = /^(?:INNER\s+)?JOIN\s+([a-zA-Z0-9_]+)\s+ON\s+([a-zA-Z0-9_.]+)\s*=\s*([a-zA-Z0-9_.]+)\s*/i;
+    while (true) {
+      const jm = rest.match(joinRe);
+      if (!jm) break;
+      opsUsed.push('結合 (JOIN)');
+      const jTable = jm[1].toLowerCase();
+      if (!DB[jTable]) throw new Error(`JOIN先テーブル「${jTable}」が見つかりません。`);
+      const leftKey = jm[2], rightKey = jm[3];
+      const nextRows = [];
+      for (const r of rows) {
+        for (const jr of DB[jTable]) {
+          const jPref = {};
+          for (const [k, v] of Object.entries(jr)) jPref[`${jTable}.${k}`] = v;
+          const merged = { ...r, ...jPref };
+          const lv = evalCol(merged, leftKey);
+          const rv = evalCol(merged, rightKey);
+          if (lv !== undefined && rv !== undefined && lv == rv) {
+            nextRows.push(merged);
+          }
+        }
+      }
+      rows = nextRows;
+      rest = rest.slice(jm[0].length).trim();
+    }
+
+    // Extract WHERE, GROUP BY, ORDER BY
+    let whereStr = '', groupStr = '', orderStr = '';
+    const mOrd = rest.match(/\s*ORDER\s+BY\s+(.+)$/i);
+    if (mOrd) { orderStr = mOrd[1].trim(); rest = rest.slice(0, mOrd.index).trim(); }
+    const mGrp = rest.match(/\s*GROUP\s+BY\s+(.+)$/i);
+    if (mGrp) { groupStr = mGrp[1].trim(); rest = rest.slice(0, mGrp.index).trim(); }
+    const mWhr = rest.match(/^WHERE\s+(.+)$/i);
+    if (mWhr) { whereStr = mWhr[1].trim(); rest = ''; }
+    if (rest.length > 0) throw new Error('未対応または構文エラーの部分があります: ' + rest);
+
+    if (whereStr) {
+      opsUsed.push('選択 (WHERE：行の抽出)');
+      rows = rows.filter(r => checkWhere(r, whereStr));
+    }
+
+    // SELECT columns & aggregation
+    const selItems = selectPart === '*' ? ['*'] : selectPart.split(',').map(s => s.trim());
+    if (selectPart !== '*') opsUsed.push('射影 (SELECT：列の抽出)');
+
+    const hasAgg = selItems.some(s => /^(SUM|COUNT|AVG|MAX|MIN)\s*\(/i.test(s));
+    let outHeaders = [];
+    let outRows = [];
+
+    if (groupStr || hasAgg) {
+      opsUsed.push('集計 (GROUP BY / 集計関数)');
+      const groups = new Map();
+      const gCols = groupStr ? groupStr.split(',').map(s => s.trim()) : [];
+      for (const r of rows) {
+        const gKey = gCols.length ? gCols.map(c => evalCol(r, c)).join('||') : '__ALL__';
+        if (!groups.has(gKey)) groups.set(gKey, []);
+        groups.get(gKey).push(r);
+      }
+      for (const [, grpRows] of groups.entries()) {
+        const outObj = {};
+        selItems.forEach(item => {
+          const aliasM = item.match(/^(.+?)\s+AS\s+([a-zA-Z0-9_]+)$/i);
+          const expr = aliasM ? aliasM[1].trim() : item;
+          const label = aliasM ? aliasM[2].trim() : expr;
+          const aggM = expr.match(/^(SUM|COUNT|AVG|MAX|MIN)\s*\(\s*([a-zA-Z0-9_.*]+)\s*\)$/i);
+          if (aggM) {
+            const fn = aggM[1].toUpperCase();
+            const col = aggM[2];
+            if (fn === 'COUNT') outObj[label] = grpRows.length;
+            else {
+              const vals = grpRows.map(rr => Number(evalCol(rr, col))).filter(v => !isNaN(v));
+              if (fn === 'SUM') outObj[label] = vals.reduce((a,b)=>a+b, 0);
+              else if (fn === 'AVG') outObj[label] = vals.length ? Math.round(vals.reduce((a,b)=>a+b, 0) / vals.length * 10) / 10 : 0;
+              else if (fn === 'MAX') outObj[label] = Math.max(...vals);
+              else if (fn === 'MIN') outObj[label] = Math.min(...vals);
+            }
+          } else {
+            outObj[label] = evalCol(grpRows[0], expr);
+          }
+        });
+        outRows.push(outObj);
+      }
+      outHeaders = outRows.length ? Object.keys(outRows[0]) : selItems;
+    } else if (selectPart === '*') {
+      outHeaders = rows.length ? Object.keys(rows[0]) : Object.keys(DB[baseTable][0]).map(k => `${baseTable}.${k}`);
+      outRows = rows;
+    } else {
+      outRows = rows.map(r => {
+        const obj = {};
+        selItems.forEach(item => {
+          const aliasM = item.match(/^(.+?)\s+AS\s+([a-zA-Z0-9_]+)$/i);
+          const expr = aliasM ? aliasM[1].trim() : item;
+          const label = aliasM ? aliasM[2].trim() : expr;
+          obj[label] = evalCol(r, expr);
+        });
+        return obj;
+      });
+      outHeaders = selItems.map(item => {
+        const aliasM = item.match(/^(.+?)\s+AS\s+([a-zA-Z0-9_]+)$/i);
+        return aliasM ? aliasM[2].trim() : item;
+      });
+    }
+
+    if (orderStr) {
+      opsUsed.push('並べ替え (ORDER BY)');
+      const om = orderStr.match(/^([a-zA-Z0-9_.]+)(?:\s+(ASC|DESC))?$/i);
+      if (om) {
+        const oCol = om[1], dir = (om[2] || 'ASC').toUpperCase() === 'DESC' ? -1 : 1;
+        outRows.sort((a, b) => {
+          const va = evalCol(a, oCol), vb = evalCol(b, oCol);
+          if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir;
+          return String(va).localeCompare(String(vb), 'ja') * dir;
+        });
+      }
+    }
+
+    const uniqOps = Array.from(new Set(opsUsed));
+    opsBadges.innerHTML = `<span class="badge teal">抽出件数：${outRows.length} 件</span> ` +
+      uniqOps.map(o => `<span class="badge accent">${o}</span>`).join(' ');
+
+    if (outRows.length === 0) {
+      resBox.innerHTML = '<div class="callout">条件に一致する行は 0 件でした。</div>';
+    } else {
+      const displayHeaders = outHeaders.map(h => h.includes('.') ? h : h);
+      let tbl = '<div style="overflow-x:auto;"><table><tr>' + displayHeaders.map(h => `<th>${h}</th>`).join('') + '</tr>';
+      outRows.forEach(r => {
+        tbl += '<tr>' + outHeaders.map(h => `<td>${r[h] !== undefined ? r[h] : ''}</td>`).join('') + '</tr>';
+      });
+      tbl += '</table></div>';
+      resBox.innerHTML = tbl;
+    }
+  } catch (err) {
+    opsBadges.innerHTML = '<span class="badge danger">SQLエラー</span>';
+    resBox.innerHTML = `<div class="callout danger">${err.message}</div>`;
+  }
+}
+
+// =====================================
+// TAB 4: QUIZ
+// =====================================
+const quizList = [
+  {
+    q: 'Q1. 表の中から特定の1行（レコード）を一意に識別するための列（重複やNULLが許されない列）を何と呼ぶ？',
+    opts: ['外部キー', '主キー（プライマリキー）', 'インデックス'],
+    ans: 1,
+    exp: '<strong>主キー（Primary Key）</strong>です。たとえば生徒IDや商品IDが該当します。'
+  },
+  {
+    q: 'Q2. 1枚の大きな注文表で「抹茶ラテ」の価格を1行だけ書き換えてしまい、同じ商品に2つの価格が混在するトラブルを何と呼ぶ？',
+    opts: ['更新異常', '挿入異常', '削除異常'],
+    ans: 0,
+    exp: '<strong>更新異常</strong>です。データを正規化して商品表を独立させておけば、1か所の変更だけで矛盾を防げます。'
+  },
+  {
+    q: 'Q3. 1つのセルに複数の値が入っている「繰り返し項目」を解消し、1セル1値に整理した段階は？',
+    opts: ['第1正規形', '第2正規形', '第3正規形'],
+    ans: 0,
+    exp: '<strong>第1正規形（1NF）</strong>です。表計算やSQLで扱うための最も基本となる整理です。'
+  },
+  {
+    q: 'Q4. リレーショナルデータベースの3大演算のうち、条件に合う「行（レコード）」を取り出す操作（SQLの WHERE に相当）は？',
+    opts: ['射影', '選択', '結合'],
+    ans: 1,
+    exp: '<strong>選択（Selection）</strong>が「行の絞り込み（WHERE）」、<strong>射影（Projection）</strong>が「列の抽出（SELECT 列名）」です。共通テスト頻出の区別です！'
+  },
+  {
+    q: 'Q5. 注文表の student_id 列のように、別の表（生徒表）の主キーを参照して表どうしを結びつける列を何と呼ぶ？',
+    opts: ['外部キー（フォーリンキー）', '複合主キー', '属性キー'],
+    ans: 0,
+    exp: '<strong>外部キー（Foreign Key）</strong>です。これにより参照整合性（存在しない生徒IDの注文を防ぐ等）が保たれます。'
+  },
+  {
+    q: 'Q6. 商品表（products）から単価（price）が300円以上の商品名（name）だけを取り出すSQLとして正しいものは？',
+    opts: [
+      'SELECT name FROM products WHERE price >= 300;',
+      'SELECT price >= 300 FROM products WHERE name;',
+      'JOIN name FROM products GROUP BY price >= 300;'
+    ],
+    ans: 0,
+    exp: '<strong>SELECT 取り出す列 FROM 表名 WHERE 行の条件;</strong> の語順がSQLの基本です。'
+  }
+];
+
+function renderQuiz() {
+  document.getElementById('quiz-area').innerHTML = quizList.map((item, i) => `
+    <div class="quiz-box">
+      <div style="font-weight:700;margin-bottom:6px;">${item.q}</div>
+      <div class="btn-row" style="margin:4px 0;">
+        ${item.opts.map((o, j) => `<button class="btn secondary" onclick="ansQuiz(${i},${j})">${o}</button>`).join('')}
+      </div>
+      <div id="qz-res-${i}"></div>
+    </div>
+  `).join('');
+}
+function ansQuiz(i, j) {
+  const ok = j === quizList[i].ans;
+  document.getElementById('qz-res-' + i).innerHTML = `<div class="callout ${ok?'teal':'danger'}" style="margin:6px 0 0;"><strong>${ok?'正解！':'惜しい！'}</strong> ${quizList[i].exp}</div>`;
+}
+
+resetAnomalyTable();
+setNF(0);
+initSQLPresets();
+runSQL();
+renderQuiz();
+</script>
+</body>
+</html>
